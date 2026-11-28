@@ -1,48 +1,63 @@
-# Step 2: three small fixes, no new component
+# Step 4: a shared database, an API and a screen
 
-**What step 1 showed:** every paper was forced into the invoice form, nothing was remembered, and a stop lost everything. Look at the notes of step 1 first.
+**What step 3 showed:** the right answer -- `PO-40002` needs a debit note, `PO-40010` is clean -- printed to one terminal, on one laptop, gone the moment it closed.
 
-**The goal of this step:** fix those three things with the smallest possible change. Still one script, still no queue, no database, no screen.
+**The goal of this step:** put that same answer somewhere more than one person can see it, and give a screen a way to ask for it. Nothing about *how* a paper is read, split, filled, checked, grouped or matched changes -- that is still exactly step 3's code (`ladder/step3/`), called the same way. What changes is where the answer goes afterwards.
 
-## What is new
-`ladder/step2_three_small_fixes.py` is step 1 plus three small ideas:
-| Fix | In the code | Why |
+| New file | What it does | Is it new logic? |
 |---|---|---|
-| 1. Ask what kind of paper it is first | `Kind`, then one small form per kind (`Invoice`, `Shipping`, `Certificate`) | A certificate is not an invoice. The right form follows the kind. |
-| 2. Fingerprint every file | `hashlib.sha256(bytes)`, looked up before any call | The same bytes are never read twice. A repeat costs nothing. |
-| 3. Save each result as it arrives | one line per paper in `ladder/results.jsonl` | A stop no longer loses what was already read. |
+| `app/config.py`, `app/db/session.py`, `app/db/models.py` | The real settings and tables the finished system (`main`) uses. | No -- the exact files from `main`. |
+| `app/ingestion/storage.py` | Saves an uploaded file's bytes once, by its fingerprint. | No -- the exact file from `main`. |
+| `ladder/step4/pipeline.py` | Step 3's `b_split.py` + `c_check.py`, taking bytes from an upload instead of a path on disk. | No -- same functions, same prompts. |
+| `ladder/step4/orchestrate.py` | Step 3's `d_group.py` + `e_match.py`, writing `Batch` / `Document` / `ShipmentPack` rows instead of printing. | The only genuinely new code in this step. |
+| `ladder/step4/api.py` | Three routes: upload, list batches, list a batch's shipments. | New, but each route is a few lines calling `orchestrate.py`. |
+| `ladder/step4/web.py` | One HTML page, no build step, no framework. | New, and deliberately small -- see "Why not the real screen?" below. |
 
 ## Run it
+
 ```bash
-rm -f ladder/results.jsonl                      # start clean
-./run.sh ladder/step2_three_small_fixes.py demo-data/files/0002_* demo-data/files/0010_*
-./run.sh ladder/step2_three_small_fixes.py demo-data/files/0002_* demo-data/files/0010_*     # again
+make up      # build and start Postgres (5433) + the API/screen (8010)
+make demo    # load PO-40002 and PO-40010 straight into the database
 ```
-
-## What you should see (a real run of this branch)
-First run (17 s for the whole command, two model calls per file):
 ```
-0002_bundle_scan.pdf     other        {}
-0002_coa_1.pdf           certificate  {'batch_number': 'B43J529', 'expiry_date': '11/09/2027', 'result': 'PASS'}
-0002_ewaybill.pdf        shipping     {'invoice_number': 'SI/26-27/56132', 'vehicle_number': 'KA28 JQ 4940'}
-0010_einvoice.json       invoice      {'supplier_name': 'Tungabhadra Detergents Ltd', 'invoice_number': 'SI/26-27/14044', 'po_number': 'PO-40010', 'total': 92040.0}
-0010_ewaybill.json       shipping     {'invoice_number': 'SI/26-27/14044', 'vehicle_number': 'KL19KI5987'}
-0010_lr_scan.pdf         shipping     {'invoice_number': 'SI/26-27/14044', 'vehicle_number': 'KL19 KI 5987'}
-... (nine lines)
+batch 7e6c...: 9 file(s) loaded.
+Open http://localhost:8010 to see the shipments.
 ```
-Second run: **3.5 seconds for the whole command, every line ends `(skipped: seen before)`, no model call.**
+Open **http://localhost:8010**. The batch you just loaded is the first row; click it and the two shipments appear:
+```
+PO-40002   investigate       billed 700,010.85   pay 678,300.00   debit note 21,710.85
+PO-40010   auto_approve      billed  92,040.00   pay  92,040.00   debit note      0.00
+```
+Both match `demo-data/ground_truth.json` exactly -- the same two numbers step 3 printed to the terminal.
 
-## What to notice
-1. **Certificates, e-way bills and lorry receipts now get their own forms.** No tax ID in the name field any more.
-2. **The repeat run costs nothing.** The fingerprint is already in `results.jsonl`.
-3. **The bundle is still wrong.** `0002_bundle_scan.pdf` is *three papers in one scan* (an invoice, a packing list and a lorry receipt) but it got one kind and one form. In this run the kind was `other` and the invoice of PO-40002 was lost. In other runs the same file came back as `invoice`. The model is not a function: the same file can give a different answer.
-4. **Saving the answer saves the wrong answer too.** The second run faithfully returns `other {}`. A cache is only as good as what it caches.
-5. **One lorry, written two ways.** `KL19KI5987` (the e-way bill) and `KL19 KI 5987` (the lorry receipt) are the same vehicle. Nothing compares them.
-6. **Nothing compares the invoice with the order.** The agent copied what is printed. It cannot say the supplier asked too much.
+## Upload through the screen
 
-## Questions people ask
-- **Why not retry until the bundle comes back as an invoice?** A retry that "works" this time proves nothing next time. The fix is to split the bundle into its papers, one form each.
-- **Is a fingerprint the same as a filename?** No. A filename can change; the bytes decide. One extra space gives a different fingerprint.
-- **Is `results.jsonl` a database?** It is one line of JSON per paper, in a file. It is enough for one person on one laptop, and that is exactly the next problem.
+Drag any file from `demo-data/files/` onto the upload box (even one that is already loaded -- a repeat is still accepted as a new batch here; de-duplicating *across* batches is step 5's job, once there is a queue to hold the work while it checks). A new row appears in **Batches** within a few seconds, and clicking it shows its own shipments.
 
-Next: `git switch build/step-3-plain-code`
+The same thing works from a terminal, with no screen at all:
+```bash
+curl -F "files=@demo-data/files/0002_bundle_scan.pdf" \
+     -F "files=@demo-data/files/0002_coa_1.pdf" \
+     -F "files=@demo-data/files/0002_ewaybill.pdf" \
+     http://localhost:8010/batches
+```
+**Notice:** the screen is not special. It calls the exact same `POST /batches` that `curl` just called. There is no logic that only the browser can reach.
+
+## What a row looks like
+
+After `make demo`, `docker compose exec postgres psql -U crossexam -c "select po_number, route, invoice_total, payable_amount from shipment_packs;"` shows:
+```
+ po_number | route       | invoice_total | payable_amount
+-----------+-------------+---------------+----------------
+ PO-40002  | investigate |     700010.85 |      678300.00
+ PO-40010  | auto_approve|      92040.00 |       92040.00
+```
+This is the same table the finished system's screen (the real React app on `main`) reads from. Step 4 does not change the shape of the answer -- only how far away from the terminal it can now be seen.
+
+## A doubt worth saying out loud
+
+*"Why not just build the real React screen (`web/` on `main`) now, instead of a new one-page screen?"* Because the real screen also expects routes this step has not built yet -- approving a shipment, exporting it, seeing a live queue -- and wiring it to only three routes would mean either a broken app or a lot of code whose only job is to hide missing features. This step's screen is small on purpose: it proves the database and the API work, and nothing more. `build/step-6-agents-approval` is where approving a shipment first matters, and that is also where reusing the real screen starts paying off.
+
+## What it still gets wrong
+
+Every upload runs inside the one request that received it -- read, split, fill, check, group, match, all before the browser gets a response. Nine files already take a few seconds; a month-end batch of thousands would make that one request wait minutes, and a restart of the API mid-upload would lose whatever had not been written yet. `build/step-5-queue` answers this: the request returns immediately, and workers do the actual reading in the background, picking the work back up if one of them dies partway through.

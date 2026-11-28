@@ -1,69 +1,71 @@
-# CrossExam -- Step 2: three small fixes
+# CrossExam -- Step 4: a shared database, an API and a screen
 
-Step 2 of 8 in the branch-by-branch build. &larr; [Step 1](https://github.com/mayank953/crossexam-project/tree/build/step-1-one-agent) &middot; [Map](https://github.com/mayank953/crossexam-project/tree/build/map) &middot; [Step 3 &rarr;](https://github.com/mayank953/crossexam-project/tree/build/step-3-plain-code) &middot; [The finished system (main)](https://github.com/mayank953/crossexam-project/tree/main)
+Step 4 of 8 in the branch-by-branch build. &larr; [Step 3](https://github.com/mayank953/crossexam-project/tree/build/step-3-plain-code) &middot; [Map](https://github.com/mayank953/crossexam-project/tree/build/map) &middot; Step 5 &middot; [The finished system (main)](https://github.com/mayank953/crossexam-project/tree/main)
 
 ## Why this step exists
 
-[Step 1](https://github.com/mayank953/crossexam-project/tree/build/step-1-one-agent) got other papers the wrong form, and running it twice did all the work again, at the same cost, with nothing saved. Three small fixes answer this -- **no new part, no new technology**, just a little more code around the same one agent.
+[Step 3](https://github.com/mayank953/crossexam-project/tree/build/step-3-plain-code) got the right answer -- but the answer was a printout, on one laptop. Nobody else could see it, and there was nowhere for the answer to live once the terminal closed. This step answers that with **no new idea about reading papers or matching money** -- it is the exact same five moves from step 3, just placed behind a database, an API and a screen so more than one person can see the result.
 
 ## What this step adds
 
-- `ladder/step2_three_small_fixes.py` -- builds directly on step 1's `step1_one_agent.py`.
-- **A kind of paper first**: a tiny form (`Kind`) that only says `invoice`, `shipping`, `certificate` or `other`.
-- **A form per kind**: each kind gets the fields that actually apply to it (`Shipping` has `vehicle_number`; `Certificate` has `batch_number`, `expiry_date`, `result`).
-- **A fingerprint for every file**: SHA-256 of the bytes. A fingerprint seen before is returned from the saved row, with no model call.
-- **Saved as it arrives**: one line appended to `ladder/results.jsonl` the moment an answer exists, not at the end of the run.
+- A **Postgres database** (`app/db/models.py`, `app/db/session.py`, `app/config.py` -- the real files the finished system uses).
+- An **API** (`ladder/step4/api.py`): `POST /batches` to upload papers, `GET /batches` and `GET /batches/{id}/shipments` to see what came out.
+- A **screen** (`ladder/step4/web.py`, one page, no build step): an upload box, a list of batches, a table of shipments with the route and the money.
+- Everything in between -- reading, splitting, filling, checking, grouping, matching -- is **step 3's code, unchanged**, called synchronously instead of printed to a terminal. `ladder/step4/orchestrate.py` is the only new logic, and all it does is call step 3's functions and write the result as rows.
 
 ## Where this sits
 
 ```mermaid
 graph LR
     MAP[Map] --> S0[Step 0]
-    S0 --> S1[Step 1<br/>One agent]
-    S1 --> S2["Step 2<br/>(you are here)"]
+    S0 --> S1[Step 1]
+    S1 --> S2[Step 2]
     S2 --> S3[Step 3<br/>Plain code]
-    S3 -.-> S4[Step 4] -.-> S5[Step 5] -.-> S6[Step 6] -.-> S7[Step 7] -.-> S8[Step 8]
-    style S2 fill:#2459A6,stroke:#173F78,color:#fff
+    S3 --> S4["Step 4<br/>(you are here)"]
+    S4 -.-> S5[Step 5] -.-> S6[Step 6] -.-> S7[Step 7] -.-> S8[Step 8]
+    style S4 fill:#2459A6,stroke:#173F78,color:#fff
 ```
 
 ## What happens inside this step
 
 ```mermaid
-flowchart TD
-    F[One paper] --> H[SHA-256 fingerprint of the bytes]
-    H --> D{Seen before?}
-    D -- yes --> SV["Return the saved row<br/>no model call, no cost"]
-    D -- no --> K["Ask: what kind of paper is this?"]
-    K <--> M1[(Gemini)]
-    K --> FM["Fill the matching form<br/>invoice / shipping / certificate"]
-    FM <--> M2[(Gemini)]
-    FM --> APP["Append one line to<br/>ladder/results.jsonl"]
+flowchart LR
+    U["Upload on the screen<br/>(or curl -F)"] --> API["POST /batches"]
+    API --> P["Step 3's pipeline:<br/>read, split, fill, check"]
+    P --> G["Group into shipments<br/>(step 3d, unchanged)"]
+    G --> M["Match exactly<br/>(step 3e, unchanged)"]
+    M --> DB[("Postgres:<br/>batches, documents,<br/>shipment_packs")]
+    DB --> SCR["The screen reads it back<br/>GET /batches/{id}/shipments"]
 ```
 
 ## Requirements
 
-- **Docker Desktop**, running, and a **Gemini key** in `.env` (same as step 1).
-- **The first run of nine files**: about 17 seconds, two model calls per file. **The second run of the same files**: about 3.5 seconds, every line says `skipped`, no model call at all.
+- **Docker Desktop**, running, and a **Gemini key** in `.env` (same key as steps 1-3).
+- This step adds a database, so the stack now runs with `docker compose` instead of `./run.sh`. Ports are shifted (`5433`, `8010`) so it never collides with the finished system's own stack on `main` (`5432`, `8000`, `8080`).
+- `ENABLE_PGVECTOR=0`: the one column that would need the Postgres `vector` extension (`Resolution.embedding`, used from step 6 onward) is a plain JSON column here. Nothing in this step is slower or less real for it.
+- Every model call is still cached by file fingerprint in `data/cache/` (git-ignored), same as step 3. A second upload of the same papers costs nothing.
 
 ## Run it
 
 ```bash
-rm -f ladder/results.jsonl
-./run.sh ladder/step2_three_small_fixes.py demo-data/files/0002_* demo-data/files/0010_*
-./run.sh ladder/step2_three_small_fixes.py demo-data/files/0002_* demo-data/files/0010_*   # again: free
+make up                                                    # build and start Postgres + the API/screen
+make demo                                                   # load PO-40002 and PO-40010 straight into the database
 ```
-A real run shows the fix working, and one thing still wrong:
+Then open **http://localhost:8010** -- the screen shows the batch you just loaded and its shipments, with the same answer step 3 printed to the terminal:
 ```
-0002_bundle_scan.pdf     other        {}
-0010_einvoice.json       invoice      {'supplier_name': 'Tungabhadra Detergents Ltd', ...}
+PO-40002   investigate       billed 700,010.85   pay 678,300.00   debit note 21,710.85
+PO-40010   auto_approve      billed  92,040.00   pay  92,040.00   debit note      0.00
 ```
+You can also upload through the screen itself: drag any files from `demo-data/files/` onto the upload box and watch a new batch and new shipments appear within seconds (`PYTHONPATH` and ports are already set by `docker-compose.yml`).
+
+`make down` stops the stack; `make reset` also deletes the database, if you want to start from an empty one.
 
 ## What it still gets wrong
 
-`0002_bundle_scan.pdf` is **three papers in one scanned file** -- an invoice, a packing list, a lorry receipt -- but this step gives it one kind and one form. One lorry is also written two different ways across two papers (`KL19KI5987` and `KL19 KI 5987`), and nothing here compares the invoice's price with the purchase order. [Step 3](https://github.com/mayank953/crossexam-project/tree/build/step-3-plain-code) answers all three with plain code, no new technology.
+The answer now lives in a database and anyone with the screen's URL can see it -- but nobody can **approve or reject** it, and a big upload simply makes the request wait longer, because everything still runs inside the one API request that received it. Month end brings thousands of papers at once; this step would just make that one request very slow. `build/step-5-queue` answers the second problem with workers that share the work; `build/step-6-agents-approval` answers the first.
 
 ## Go deeper
 
-The full walkthrough, plus an interactive look at how the fingerprint behaves on a changed file, is in [`STEP.md`](STEP.md).
+The full walkthrough -- what each new file does, a real `curl` upload, and what the database rows look like -- is in [`STEP.md`](STEP.md).
 
-Next: `git switch build/step-3-plain-code`
+Next: `git switch build/step-5-queue`
