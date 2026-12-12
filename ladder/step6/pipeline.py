@@ -97,6 +97,6 @@ def read_papers(filename: str, data: bytes) -> list[dict]:
         if kind not in FORMS:
             continue
         text = "\n\n".join(pages[paper["start"] - 1: paper["end"]])
-        form, saved = cached("forms", f"{fingerprint(data)}-{paper['start']}-{kind}", lambda: fill(kind, text))
+        form, saved = cached("forms", f"{fingerprint(data)}-{paper['start']}-{kind}", lambda kind=kind, text=text: fill(kind, text))
         papers.append({"kind": kind, "form": form, "issues": validate(kind, form), "by": "saved" if saved else "model"})
     return papers
