@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 
+from common import cached, chat_model, fingerprint
 from langchain.agents import create_agent
 from langchain.agents.structured_output import ToolStrategy
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -17,8 +18,6 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from app.ingestion.readers import read_document, render_page_png
 from app.rules.validation import validate
 from app.schemas import EwayBillData, InvoiceData, LorryReceiptData, PackingListData, QualityCertificateData
-
-from common import cached, chat_model, fingerprint
 
 FORMS = {"invoice": InvoiceData, "packing_list": PackingListData, "lorry_receipt": LorryReceiptData,
          "eway_bill": EwayBillData, "quality_certificate": QualityCertificateData}

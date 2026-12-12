@@ -10,6 +10,7 @@ Run:  ./run.sh ladder/step3/c_check.py
 """
 import copy
 import sys
+
 from b_split import page_texts, split_papers
 from common import cached, chat_model, fingerprint, paper_files
 from langchain.agents import create_agent

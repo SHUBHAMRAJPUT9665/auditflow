@@ -1,7 +1,9 @@
 """Upload all 51 demo papers through the real API, for the worker-kill resilience test. Not part of
 the normal demo (that's seed_demo.py, 9 files)."""
 from __future__ import annotations
+
 import pathlib
+
 import httpx
 
 API = "http://api:8000"

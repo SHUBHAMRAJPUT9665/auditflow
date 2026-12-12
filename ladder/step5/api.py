@@ -6,16 +6,15 @@ Run (from the repository root): docker compose up --build
 """
 from __future__ import annotations
 
+from common import fingerprint
+from db import init_db, session_scope
 from fastapi import FastAPI, File, UploadFile
 from fastapi.responses import HTMLResponse
 from sqlalchemy import select
-
-from app.db.models import Batch, Document, DocStatus, ShipmentPack
-from app.ingestion.storage import get_storage, raw_path
-
-from common import fingerprint
-from db import init_db, session_scope
 from tasks import enqueue_document
+
+from app.db.models import Batch, DocStatus, Document, ShipmentPack
+from app.ingestion.storage import get_storage, raw_path
 from web import PAGE
 
 app = FastAPI(title="CrossExam -- step 5: a queue")

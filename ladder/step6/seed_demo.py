@@ -30,7 +30,7 @@ def main() -> None:
         batches = httpx.get(f"{API}/batches", timeout=10).json()
         status = next(b["status"] for b in batches if b["id"] == body["batch_id"])
         if status == "grouped":
-            print(f"grouped after the workers finished. Open http://localhost:8012 to see the shipments.")
+            print("grouped after the workers finished. Open http://localhost:8012 to see the shipments.")
             return
         time.sleep(1)
     print("Still processing after 60s -- check `docker compose logs worker-reader worker-agent`.")

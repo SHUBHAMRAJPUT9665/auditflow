@@ -9,15 +9,14 @@ its own Extraction row. That rule is reused here, not reinvented.
 """
 from __future__ import annotations
 
-from sqlalchemy import func, select
-
-from app.db.models import Document, DocStatus, Extraction
-from app.ingestion.storage import get_storage
-
 from celery_app import celery_app, queue_for
 from db import session_scope
 from match import finalize_batch
 from pipeline import read_papers
+from sqlalchemy import func, select
+
+from app.db.models import DocStatus, Document, Extraction
+from app.ingestion.storage import get_storage
 
 PROMPT_VERSION = "step5-v1"
 RETRYABLE = (ConnectionError, OSError, TimeoutError)

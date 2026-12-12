@@ -11,17 +11,16 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
+from common import fingerprint
+from pipeline import read_papers
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.models import Batch, Document, DocStatus, PackDocument, PackStatus, Priority, ShipmentPack
+from app.db.models import Batch, DocStatus, Document, PackDocument, PackStatus, Priority, ShipmentPack
 from app.ingestion.storage import get_storage, raw_path
 from app.rules.match_engine import GRNSnapshot, PackSnapshot, POSnapshot, run_match
 from app.rules.normalize import norm_po
 from app.services.grouping import UnionFind, doc_keys
-
-from common import fingerprint
-from pipeline import read_papers
 
 MASTER = json.loads(Path("demo-data/master.json").read_text())
 

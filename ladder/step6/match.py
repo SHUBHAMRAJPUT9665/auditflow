@@ -10,15 +10,14 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
+from db import session_scope
 from sqlalchemy import select
+from supervisor import investigate, stricter_route
 
 from app.db.models import Batch, Document, Extraction, PackDocument, PackStatus, ShipmentPack
 from app.rules.match_engine import GRNSnapshot, PackSnapshot, POSnapshot, run_match
 from app.rules.normalize import norm_po
 from app.services.grouping import UnionFind, doc_keys
-
-from db import session_scope
-from supervisor import investigate, stricter_route
 
 MASTER = json.loads(Path("demo-data/master.json").read_text())
 
