@@ -1,77 +1,76 @@
-# AuditFlow — Step 6: Supervisor Agent & Role-Based Approval
+# Step 7: seeing inside
 
-This document explains the architecture, files, and database behavior for **Step 6**, which adds a **Supervisor Agent** for plain-English exception summaries and a **role-based human approval gate** on top of the asynchronous Redis/Celery pipeline.
+**What step 6 showed:** a real agent explaining a problem, and a real role-gated approval. Nothing about *how the work was moving* was visible -- not the queue, not a worker, not a single number.
 
----
+**The goal of this step:** make "is it stuck, or just busy?" answerable with a real number, not a guess.
 
-## File Structure
+| New file | What it does | Is it new logic? |
+|---|---|---|
+| `app/observability/logging.py`, `metrics.py`, `tracing.py` | Structured JSON logs, the real OpenTelemetry metric instruments, OTel tracing setup. | No -- the exact files from `main`. |
+| `monitoring/prometheus.yml`, `monitoring/grafana/...` | Scrape config and the stock dashboard. | No -- the exact files from `main`. |
+| `ladder/step7/tasks.py` | Binds ids to the logger and records the real metrics around `read_one` and `finalize_batch_task`. | The binding/recording calls are new; the task bodies are step 5/6's, unchanged. |
+| `ladder/step7/api.py` | Adds `/metrics`, `/readyz`, `/queues`. | New, each a few lines. |
 
-| File | Responsibility |
-|---|---|
-| `app/agents/llm.py` | Model factory (`get_chat_model`) supporting tiered models (`small`, `mid`, `strong`, `vision`) and configurable providers (`gemini`, `vertex`, `openai`, `fake`). |
-| `app/agents/context.py` | Per-run `AgentContext` carrying `agent`, `batch_id`, `document_id`, `pack_id`, flags, and `run_config()` metadata for LangSmith tracing. |
-| `ladder/step6/supervisor.py` | Calls a Gemini agent (`tools=[]`) returning a structured `SupervisorDecision` (`route`, `summary`, `confidence`), plus `stricter_route()` to ensure code always has the last word. |
-| `ladder/step6/match.py` | Groups extracted papers, runs `run_match()`, invokes `supervisor.investigate()` for non-`auto_approve` shipments, and persists `ShipmentPack` rows. |
-| `ladder/step6/tasks.py` | Celery tasks: `read_one` (`reader.*` queues, handles bundle splitting via `parent_id`) and `finalize_batch_task` (`agent.*` queues). |
-| `ladder/step6/api.py` | FastAPI endpoints including `POST /batches`, `GET /batches`, `GET /batches/{id}/shipments`, `GET /shipments`, and `POST /shipments/{id}/decide`. |
-| `ladder/step6/web.py` | Single-page HTML/JS interface for uploading files, viewing batches/shipments, and approving or rejecting shipments by role. |
+## Two separate places to look, on purpose
 
----
+`prometheus.yml` has two scrape jobs:
+```yaml
+- job_name: api
+  metrics_path: /metrics
+  static_configs: [{ targets: ["api:8000"] }]
+- job_name: workers
+  dns_sd_configs:
+    - names: [worker-reader, worker-agent]
+      type: A
+      port: 9100
+```
+This is main's own design, not something this step invented: the API and the two worker pools are separate Python processes, each with its own in-process metrics registry. A counter a worker increments is never visible on the API's `/metrics` -- it is visible on that worker's own port 9100. Prometheus scrapes both, which is how a dashboard sees the whole system; `curl`ing only `/metrics` on the API shows almost nothing, by design, not by bug.
 
-## How the Supervisor Agent Works
+## Run it
 
-In `ladder/step6/match.py`, clean shipments (`result.route == "auto_approve"`) skip the agent completely and are saved directly as `PackStatus.auto_approved`.
+```bash
+make up
+make demo
+```
+Real numbers, read straight from the running stack after one 9-file upload:
+```
+curl http://localhost:9101/ | grep crossexam_documents_processed
+  crossexam_documents_processed_total{doc_type="quality_certificate",outcome="read"} 3.0
+  crossexam_documents_processed_total{doc_type="eway_bill",outcome="read"} 2.0
+  crossexam_documents_processed_total{doc_type="invoice",outcome="read"} 2.0
+  crossexam_documents_processed_total{doc_type="packing_list",outcome="read"} 2.0
+  crossexam_documents_processed_total{doc_type="lorry_receipt",outcome="read"} 2.0
 
-For any shipment with issues (`result.route != "auto_approve"`), `finalize_batch()` calls `supervisor.investigate(...)`:
+curl http://localhost:9102/ | grep crossexam_packs_routed
+  crossexam_packs_routed_total{route="investigate"} 1.0
+  crossexam_packs_routed_total{route="auto_approve"} 1.0
 
-- **Inputs passed to the agent**: PO number, match-engine `route`, `issue_codes`, rule-engine `finding`, `invoice_total`, `payable_amount`, and `debit_note_amount`.
-- **System prompt**: Instructs the model to explain the match engine's findings in plain language for an accounts payable reviewer without altering any numbers, and to treat document text strictly as data.
-- **Output schema**: `SupervisorDecision` (`app/schemas.py`) containing `route`, `summary`, and `confidence`.
-
-### Code Has the Last Word (`stricter_route`)
-
-`supervisor.stricter_route(code_route, agent_route)` enforces:
-
-```python
-STRICTER = {"auto_approve": 0, "wait": 1, "human_review": 2, "investigate": 2}
+curl http://localhost:8013/queues
+  {"reader.urgent":0,"reader.normal":0,"reader.bulk":0,"agent.urgent":0,"agent.normal":0,"agent.bulk":0}
+```
+11 papers from 9 files (`0002_bundle_scan.pdf` alone splits into 3), two shipments, both numbers agreeing with every earlier step. A real structured log line, from the same run:
+```json
+{"papers": 1, "remaining_in_batch": 0, "event": "read_one done", "task": "read_one",
+ "batch_id": "ccd25bf9-...", "document_id": "18e2927c-...", "filename": "0010_lr_scan.pdf",
+ "level": "info", "timestamp": "2026-11-14T18:56:15.140013Z", "severity": "INFO"}
 ```
 
-The agent can escalate a shipment to a stricter route, but can **never** downgrade an issue-flagged shipment to `auto_approve`.
+## Flower, for real
 
----
+Open **http://localhost:5556/tasks**. A real run shows ten real rows: nine `tasks.read_one` (one per file, on `worker-reader`, 16-171ms each) and one `tasks.finalize_batch_task` (on `worker-agent`, 1.92s -- this one calls the supervisor agent, so it is the slow one). A screenshot of this exact run is in `teaching/`'s reference material for this step.
 
-## Role-Based Approval Gate & Audit Trail
+## Prometheus and Grafana, opt in
 
-`POST /shipments/{shipment_id}/decide?decision=<approve|reject>&actor=<name>&role=<ap_executive|finance_manager>` enforces:
-
-1. **Validates inputs**: `decision` must be `approve` or `reject`; `role` must be `ap_executive` or `finance_manager` (`400` otherwise).
-2. **Checks state**: Shipment must exist (`404`) and be in `awaiting_approval` (`409` otherwise).
-3. **Checks spending threshold**: Uses `settings.manager_approval_threshold_inr` (`500000` INR in `app/config.py`). If `decision == "approve"` and `payable_amount > 500000` with `role == "ap_executive"`, the API returns **`403 Forbidden`**.
-4. **Persists audit log**: On success (`200 OK`), updates `shipment_packs.status` to `approved` or `rejected` and inserts an immutable row into `review_actions`:
-
-```sql
-SELECT ra.id, sp.po_number, ra.actor, ra.role, ra.action, ra.detail, ra.created_at
-FROM review_actions ra
-JOIN shipment_packs sp ON sp.id = ra.pack_id
-ORDER BY ra.created_at DESC;
+```bash
+make monitoring
 ```
+This downloads `prom/prometheus` and `grafana/grafana` the first time -- about 0.6 GB together -- which is why it is not part of `make up`. main's own `docker-compose.yml` gates these two services behind the identical `--profile monitoring`, for the identical reason, stated in its own first-line comment. Grafana opens at `http://localhost:3001` with the dashboard `monitoring/grafana/dashboards/crossexam.json` already provisioned, reading from Prometheus at `http://localhost:9091`.
 
----
+## What was not run
 
-## Active Database Tables in Step 6
+- **LangSmith** (prompt-level and tool-call detail inside the supervisor agent's own run) needs its own API key in `.env`. It was not set for this step, so LangSmith was not run; `otel_exporter` stays `none`, so OpenTelemetry tracing was not run either, and no trace backend was contacted.
+- **The Grafana dashboard with a real backlog behind it.** The dashboard shown is the stock one copied from `main`; nobody has pointed it at a genuinely large, slow batch to see whether its panels are the right ones to be looking at.
 
-| Table | Role in Step 6 |
-|---|---|
-| `batches` | Tracks each upload batch (`processing` → `grouped`). |
-| `documents` | Tracks uploaded files (with SHA-256 `file_hash` deduplication) and split bundle children (`parent_id`, `status = 'split'`). |
-| `extractions` | Stores extracted JSON (`data`), `doc_type`, `confidence`, and `validation_issues` per document. |
-| `shipment_packs` | Stores grouped shipments, match totals, `route`, `status`, and combined rule + agent `finding`. |
-| `pack_documents` | Links each unique `document_id` to its `ShipmentPack`. |
-| `review_actions` | Records every human `approve` / `reject` action, actor, role, and payable amount. |
+## What it still gets wrong
 
----
-
-## Known Limitations & Next Improvements
-
-- **Refused (`403`) attempts**: Currently only successful `200 OK` decisions are logged in `review_actions`; failed authorization attempts are not audited yet.
-- **Queue & worker observability**: There is no live dashboard yet for Redis queue depth, per-task latency, or worker health (planned for the observability step with Prometheus, Grafana, Flower, and LangSmith).
+A refused approval (step 6's 403) still writes nothing anywhere -- there is no metric or log line for "someone tried and was stopped." And everything so far still runs on one laptop, with no record of *what it would take* to run somewhere else. `build/step-8-cloud` is where that gets written down as code -- not run, but validated.
