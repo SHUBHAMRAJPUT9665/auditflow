@@ -21,7 +21,7 @@ from db import session_scope
 from match import finalize_batch
 from pipeline import read_papers
 
-PROMPT_VERSION = "step5-v1"
+PROMPT_VERSION = "step6-v1"
 RETRYABLE = (ConnectionError, OSError, TimeoutError)
 
 
