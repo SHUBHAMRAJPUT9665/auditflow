@@ -5,7 +5,7 @@ What step 1 got wrong, and the plain fix for each:
   2. Running it twice paid twice                   ->  fingerprint each file (SHA-256) and skip files we have seen.
   3. A crash lost everything                       ->  save each result in a file as soon as it exists.
 
-Run:  ./run.sh ladder/step2_three_small_fixes.py demo-data/files/0002_coa_1.pdf
+Run:  python ladder/step2_three_small_fixes.py data/generated/files/0002_*.pdf
 """
 import hashlib
 import json

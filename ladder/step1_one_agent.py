@@ -3,7 +3,7 @@
 One LangChain agent. You give it one file, it gives you the invoice fields. Nothing else:
 no queue, no database, no checks, no screen. It is the first version anyone would write.
 
-Run:  ./run.sh ladder/step1_one_agent.py demo-data/files/0002_bundle_scan.pdf
+Run:  python ladder/step1_one_agent.py data/generated/files/0002_bundle_scan.pdf
 """
 import base64
 import io
