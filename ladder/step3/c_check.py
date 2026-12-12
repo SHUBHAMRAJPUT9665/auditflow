@@ -54,7 +54,6 @@ def main():
     misread = "--misread" in sys.argv
     for path in paper_files():
         for p in read_papers(path):
-            print('papers: ',p)
             if misread and p["kind"] == "invoice":          # a pretend mistake, to show what the checks do
                 p["form"] = copy.deepcopy(p["form"]); p["form"]["total"] += 1000
                 p["issues"] = validate("invoice", p["form"])
@@ -67,7 +66,7 @@ def main():
                    "lorry_receipt": f"lorry receipt {f.get('lr_number')}  vehicle {f.get('vehicle_number')}",
                    "eway_bill": f"e-way bill {f.get('eway_bill_number')}  vehicle {f.get('vehicle_number')}",
                    "quality_certificate": f"certificate batch {f.get('batch_number')}"}[p["kind"]]
-            print(f"{p['file']:22} {p['by']:6} {key:100} checks: {p['issues'] or 'ok'}")
+            print(f"{p['file']:22} {p['by']:6} {key:62} checks: {p['issues'] or 'ok'}")
 
 
 if __name__ == "__main__":
