@@ -1,8 +1,8 @@
 {
-  "name": "crossexam-web",
+  "name": "auditflow-web",
   "private": true,
   "version": "0.2.0",
-  "description": "CrossExam web screen: React + TypeScript, served by app/ui/server.py",
+  "description": "AuditFlow web screen: React + TypeScript, served by app/ui/server.py",
   "type": "module",
   "engines": {
     "node": ">=20.19"

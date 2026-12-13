@@ -35,7 +35,7 @@ type Window = (typeof WINDOWS)[number]["value"];
 
 const ROUTES: Record<string, { label: string; color: string }> = {
   auto_approve: { label: "Approved automatically", color: "#10b981" },
-  investigate: { label: "Investigated by agents", color: "#3b82f6" },
+  investigate: { label: "Investigated by agents", color: "#0ea5e9" },
   human_review: { label: "Straight to a person", color: "#f59e0b" },
 };
 

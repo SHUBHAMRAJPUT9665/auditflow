@@ -7,12 +7,14 @@ import {
   Gavel,
   Inbox,
   PackageOpen,
+  Search,
   Sparkles,
 } from "lucide-react";
+import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { BarList, RingMeter, StackedBar, StatTile } from "../components/charts";
 import { Hl, PageHeader } from "../components/Layout";
-import { Card, EmptyState, ErrorState, LinkButton, LiveDot, Pill, Skeleton } from "../components/ui";
+import { Card, EmptyState, ErrorState, inputClass, LinkButton, LiveDot, Pill, Skeleton } from "../components/ui";
 import { api } from "../lib/api";
 import { ago, cn, humanize } from "../lib/format";
 import { DOC_STAGES, DONE_STAGES, docType, PACK_STATUS, PRIORITIES } from "../lib/status";
@@ -39,7 +41,7 @@ export function Batches() {
             Live <Hl>batches</Hl>
           </>
         }
-        description="Watch documents move from read to extracted and shipment packs appear. Refreshes every three seconds."
+        description="Watch documents move from read to extracted and shipment packs appear. Refreshes automatically."
         actions={
           <LinkButton to="/upload" icon={CloudUpload} variant="ghost">
             New upload
@@ -79,10 +81,23 @@ export function Batches() {
 }
 
 function BatchList({ batches, selected }: { batches: Batch[]; selected?: string }) {
+  const [search, setSearch] = useState("");
+  const q = search.trim().toLowerCase();
+  const filtered = q ? batches.filter((b) => b.name.toLowerCase().includes(q) || b.created_by.toLowerCase().includes(q)) : batches;
   return (
-    <Card title="Recent batches" subtitle={`${batches.length} shown`} className="h-fit xl:sticky xl:top-6">
-      <ul className="-mx-2 max-h-[70vh] space-y-1.5 overflow-y-auto px-2">
-        {batches.map((b) => {
+    <Card title="Recent batches" subtitle={`${filtered.length} of ${batches.length} shown`} className="h-fit xl:sticky xl:top-6">
+      <div className="relative mb-3">
+        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3" />
+        <input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Filter batches..."
+          aria-label="Filter batches"
+          className={cn(inputClass, "h-9 pl-9 text-xs")}
+        />
+      </div>
+      <ul className="-mx-2 max-h-[65vh] space-y-1.5 overflow-y-auto px-2">
+        {filtered.map((b) => {
           const active = b.id === selected;
           const prio = PRIORITIES[b.priority];
           return (
@@ -91,12 +106,12 @@ function BatchList({ batches, selected }: { batches: Batch[]; selected?: string 
                 to={`/batches/${b.id}`}
                 className={cn(
                   "block rounded-lg p-3 ring-1 transition-all duration-200 ring-inset",
-                  active ? "bg-surface-2 shadow-md ring-blue-400/40" : "ring-transparent hover:bg-sunk",
+                  active ? "bg-surface-2 shadow-md ring-emerald-500/50" : "ring-transparent hover:bg-sunk",
                 )}
               >
                 <div className="flex items-center justify-between gap-2">
                   <p className="truncate text-sm font-semibold text-ink">{b.name}</p>
-                  {b.status !== "grouped" && <LiveDot color="#1d4ed8" />}
+                  {b.status !== "grouped" && <LiveDot color="#059669" />}
                 </div>
                 <div className="mt-2 flex items-center gap-2">
                   <Pill icon={prio.icon} className={cn(prio.pill, "px-2 py-0.5 text-[11px]")}>
@@ -135,20 +150,20 @@ function BatchView({ s }: { s: BatchStatus }) {
   return (
     <div className="space-y-6">
       {/* ------------------------------------------------ progress hero */}
-      <section className="glass gradient-border relative overflow-hidden rounded-lg p-6" style={{ ["--gb" as string]: "linear-gradient(120deg, #3b82f6, #3b82f6 50%, #3b82f6)" }}>
+      <section className="glass gradient-border relative overflow-hidden rounded-lg p-6" style={{ ["--gb" as string]: "linear-gradient(120deg, #10b981, #0d9488 50%, #10b981)" }}>
         <div className="relative flex flex-col gap-6 md:flex-row md:items-center">
           <RingMeter
             value={total ? done / total : 0}
             label={`${total ? Math.round((done / total) * 100) : 0}%`}
             sublabel={`${done} of ${total} read`}
-            colors={["#3b82f6", "#1d4ed8"]}
+            colors={["#10b981", "#059669"]}
           />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               {live ? (
-                <Pill className="bg-blue-400/15 text-blue-700 ring-blue-500/30 dark:text-blue-300">
+                <Pill className="bg-emerald-500/15 text-emerald-700 ring-emerald-500/30 dark:text-emerald-300">
                   <span className="flex items-center gap-2">
-                    <LiveDot color="#1d4ed8" />
+                    <LiveDot color="#059669" />
                     Live
                   </span>
                 </Pill>
@@ -172,14 +187,14 @@ function BatchView({ s }: { s: BatchStatus }) {
 
       {/* ------------------------------------------------ tiles */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-4">
-        <StatTile label="Read and extracted" value={docs.extracted ?? 0} icon={FileStack} gradient="from-blue-700 to-blue-700" />
-        <StatTile label="Shipment packs" value={packCount} icon={PackageOpen} gradient="from-blue-700 to-blue-700" />
-        <StatTile label="Approved automatically" value={s.packs.auto_approved ?? 0} icon={Sparkles} gradient="from-blue-700 to-blue-700" />
+        <StatTile label="Read and extracted" value={docs.extracted ?? 0} icon={FileStack} gradient="from-emerald-600 to-teal-600" />
+        <StatTile label="Shipment packs" value={packCount} icon={PackageOpen} gradient="from-emerald-600 to-teal-600" />
+        <StatTile label="Approved automatically" value={s.packs.auto_approved ?? 0} icon={Sparkles} gradient="from-emerald-600 to-teal-600" />
         <StatTile
           label="Need attention"
           value={attention}
           icon={Gavel}
-          gradient="from-blue-700 to-blue-700"
+          gradient="from-emerald-600 to-teal-600"
           to="/review"
           hint={attention ? "Open the review queue →" : "Nothing waiting on a person"}
         />
@@ -189,7 +204,7 @@ function BatchView({ s }: { s: BatchStatus }) {
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Documents by type" subtitle="Read and extracted so far" icon={FileStack}>
           <BarList
-            color="#1d4ed8"
+            color="#059669"
             emptyText="No documents extracted yet."
             items={Object.entries(s.by_type)
               .sort((a, b) => b[1] - a[1])

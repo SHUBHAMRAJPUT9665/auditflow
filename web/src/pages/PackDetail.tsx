@@ -75,7 +75,7 @@ function PackView({ pack }: { pack: PackDetail }) {
       {/* ------------------------------------------------ header */}
       <header className="flex flex-col gap-4 border-b border-line pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="flex items-center gap-1.5 text-xs font-semibold tracking-[0.08em] text-blue-700 uppercase">
+          <p className="flex items-center gap-1.5 text-xs font-semibold tracking-[0.08em] text-emerald-700 uppercase dark:text-emerald-400">
             <tone.icon className="size-3.5" strokeWidth={2.2} />
             Shipment pack
           </p>
@@ -100,10 +100,10 @@ function PackView({ pack }: { pack: PackDetail }) {
 
       {/* ------------------------------------------------ money */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatTile label="Billed" display={rupees(pack.invoice_total)} icon={Landmark} gradient="from-blue-700 to-blue-700" />
-        <StatTile label="Match engine says pay" display={rupees(pack.payable_amount)} icon={Scale} gradient="from-blue-700 to-blue-700" />
-        <StatTile label="Debit note" display={rupees(mr?.debit_note_amount)} icon={ReceiptText} gradient="from-blue-700 to-blue-700" />
-        <StatTile label="AI cost for this pack" display={usd(pack.agent_cost_usd)} icon={CircleDollarSign} gradient="from-blue-700 to-blue-700" hint="From the cost ledger" />
+        <StatTile label="Billed" display={rupees(pack.invoice_total)} icon={Landmark} />
+        <StatTile label="Match engine says pay" display={rupees(pack.payable_amount)} icon={Scale} />
+        <StatTile label="Debit note" display={rupees(mr?.debit_note_amount)} icon={ReceiptText} />
+        <StatTile label="AI cost for this pack" display={usd(pack.agent_cost_usd)} icon={CircleDollarSign} hint="From the cost ledger" />
       </div>
       <PaySplit billed={toNumber(pack.invoice_total)} pay={toNumber(pack.payable_amount)} debit={toNumber(mr?.debit_note_amount)} />
 
@@ -431,7 +431,7 @@ function PendingDecisions({ pack, pending }: { pack: PackDetail; pending: Pendin
             <b className="text-ink">{decided}</b> of {pending.length} decided · acting as {ROLE_LABELS[role]}
           </p>
         </div>
-        <Button size="lg" icon={Gavel} gradient="from-blue-700 to-blue-700" loading={submit.isPending} disabled={invalid} onClick={onSubmit}>
+        <Button size="lg" icon={Gavel} loading={submit.isPending} disabled={invalid} onClick={onSubmit}>
           Submit decisions
         </Button>
       </div>
@@ -475,9 +475,9 @@ function ManualDecision({ pack }: { pack: PackDetail }) {
 
 // ------------------------------------------------------------------ audit
 function auditColor(action: string) {
-  if (action.startsWith("approve") || action === "manual_approve") return "from-blue-700 to-blue-700";
-  if (action.startsWith("reject") || action === "manual_reject") return "from-blue-700 to-blue-700";
-  if (action.startsWith("edit")) return "from-blue-700 to-blue-700";
+  if (action.startsWith("approve") || action === "manual_approve") return "from-emerald-600 to-teal-600";
+  if (action.startsWith("reject") || action === "manual_reject") return "from-rose-600 to-rose-600";
+  if (action.startsWith("edit")) return "from-amber-600 to-amber-600";
   if (action === "export") return "from-blue-700 to-blue-700";
   return "from-blue-700 to-blue-700";
 }

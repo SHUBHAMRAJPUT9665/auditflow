@@ -29,10 +29,10 @@ import type { Priority, UploadResult } from "../lib/types";
 type Kind = "pdf" | "image" | "sheet" | "json";
 
 const KINDS: Record<Kind, { label: string; hint: string; icon: LucideIcon; gradient: string; ext: string[] }> = {
-  pdf: { label: "PDF", hint: "Digital or scanned", icon: FileText, gradient: "from-blue-700 to-blue-700", ext: [".pdf"] },
-  image: { label: "Photos", hint: "PNG and JPG scans", icon: FileImage, gradient: "from-blue-700 to-blue-700", ext: [".png", ".jpg", ".jpeg"] },
-  sheet: { label: "Spreadsheets", hint: "Excel and CSV", icon: FileSpreadsheet, gradient: "from-blue-700 to-blue-700", ext: [".xlsx", ".xls", ".csv"] },
-  json: { label: "GST JSON", hint: "E-way bills", icon: FileJson, gradient: "from-blue-700 to-blue-700", ext: [".json"] },
+  pdf: { label: "PDF", hint: "Digital or scanned", icon: FileText, gradient: "from-emerald-600 to-teal-600", ext: [".pdf"] },
+  image: { label: "Photos", hint: "PNG and JPG scans", icon: FileImage, gradient: "from-emerald-600 to-teal-600", ext: [".png", ".jpg", ".jpeg"] },
+  sheet: { label: "Spreadsheets", hint: "Excel and CSV", icon: FileSpreadsheet, gradient: "from-emerald-600 to-teal-600", ext: [".xlsx", ".xls", ".csv"] },
+  json: { label: "GST JSON", hint: "E-way bills", icon: FileJson, gradient: "from-emerald-600 to-teal-600", ext: [".json"] },
 };
 
 const ACCEPT = Object.values(KINDS).flatMap((k) => k.ext);
@@ -181,7 +181,7 @@ export function Upload() {
             {uploading && (
               <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-sunk">
                 <motion.div
-                  className="h-full rounded-full bg-blue-700"
+                  className="h-full rounded-full bg-emerald-600"
                   animate={{ width: `${(progress ?? 0) * 100}%` }}
                 />
               </div>

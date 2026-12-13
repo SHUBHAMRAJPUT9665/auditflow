@@ -5,7 +5,7 @@ import { motion } from "motion/react";
 import { type ReactNode, useId, useState } from "react";
 import { Link } from "react-router";
 import { cn } from "../lib/format";
-import { AnimatedNumber, usePageTheme } from "./ui";
+import { AnimatedNumber, InfoTip, usePageTheme } from "./ui";
 
 const ease = [0.22, 1, 0.36, 1] as const;
 
@@ -16,6 +16,7 @@ export function StatTile({
   format,
   display,
   hint,
+  tooltip,
   icon: Icon,
   to,
   emphasis,
@@ -26,6 +27,7 @@ export function StatTile({
   /** pre-formatted value, used instead of the animated number */
   display?: ReactNode;
   hint?: ReactNode;
+  tooltip?: string;
   icon: LucideIcon;
   gradient?: string;
   to?: string;
@@ -34,7 +36,10 @@ export function StatTile({
   const body = (
     <>
       <div className="flex items-center justify-between gap-3">
-        <p className="text-[13px] font-medium text-ink-2">{label}</p>
+        <p className="flex items-center gap-1.5 text-[13px] font-medium text-ink-2">
+          {label}
+          {tooltip && <InfoTip content={tooltip} />}
+        </p>
         <Icon className="size-4 shrink-0 text-ink-3" strokeWidth={2} />
       </div>
       <p className={cn("mt-2 font-semibold tracking-tight text-ink tabular", emphasis ? "text-[32px]" : "text-[26px]")}>

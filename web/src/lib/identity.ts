@@ -13,7 +13,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   finance_manager: "Finance manager",
 };
 
-const KEY = "crossexam.identity";
+const KEY = "auditflow.identity";
 const listeners = new Set<() => void>();
 
 function load(): Identity {
@@ -23,7 +23,7 @@ function load(): Identity {
   } catch {
     /* storage blocked or corrupt: fall back to the demo user */
   }
-  return { name: "priya", role: "ap_executive" };
+  return { name: "Shubham", role: "ap_executive" };
 }
 
 let current = load();

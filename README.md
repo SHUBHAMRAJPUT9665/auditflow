@@ -1,51 +1,82 @@
-# CrossExam
+# AuditFlow
 
-**Every paper is a witness. The agents cross-examine them.**
+**AI-Powered Accounts Payable & 3-Way Shipment Reconciliation.**
 
-CrossExam is a multi-agent system that reads supplier paperwork (invoices, packing lists, lorry receipts / bills of lading, e-way bills, quality certificates, credit and debit notes) in any format, groups the papers that belong to one shipment, checks that they agree with each other, with the purchase order and with what the warehouse received, and hands people only the cases that need them, with the evidence and a proposed fix.
+AuditFlow is a production-ready multi-agent system that reads supplier paperwork (invoices, packing lists, lorry receipts / bills of lading, e-way bills, quality certificates, credit and debit notes) in any format, groups the papers that belong to one shipment, verifies them against the purchase order and warehouse goods receipt, and routes only exceptions for human approval with full evidence and a proposed resolution.
 
-Built on **LangChain v1** (`create_agent` + middleware), **Celery**, **Redis**, **PostgreSQL + pgvector**, **FastAPI** and a **React + TypeScript** web screen, deployed on **Google Cloud** (GKE Autopilot with KEDA autoscaling, Cloud SQL, Memorystore, Cloud Storage).
+Built with **LangChain v1 + LangGraph** (`create_agent` + human-in-the-loop middleware), **Celery**, **Redis**, **PostgreSQL + pgvector**, **FastAPI**, and a **React + TypeScript** web interface, deployed on **Google Cloud** (GKE Autopilot with KEDA autoscaling, Cloud SQL, Memorystore, Cloud Storage).
 
-> Kaveri Distributors, its suppliers and every number in the demo data are fictional.
-
-> **Learning it step by step?** Start with [docs/STEP-BY-STEP-BUILD.md](docs/STEP-BY-STEP-BUILD.md): eight steps, from one agent in one file to the full system, using the exact demo papers in `demo-data/`. **This folder, on `main`, is always the complete, finished system** -- clone and build on it here. There is also a **branch-per-step** version of the same eight steps, for recording and following along one piece at a time: see [`build/map`](https://github.com/mayank953/crossexam-project/tree/build/map). Switch to a `build/*` branch only to study one step in isolation; `git switch main` always brings you back here.
-
-```mermaid
-graph LR
-    MAIN(["main<br/>clone and build here"]) -.->|"also taught as<br/>one branch per step"| MAP["build/map"]
-    MAP --> S0[Step 0] --> S1[Step 1] --> S2[Step 2] --> S3[Step 3] --> S4[Step 4] --> S5[Step 5] --> S6[Step 6] --> S7[Step 7] --> S8["Step 8<br/>(validated, not run)"]
-    style MAIN fill:#0F1B2D,stroke:#0F1B2D,color:#fff
-```
+> Note: Demo suppliers (e.g., Kaveri Distributors) and figures in `demo-data/` are fictional test data.
 
 ---
 
 ## Contents
-1. [What it does](#what-it-does)
-2. [Architecture](#architecture)
-3. [Quick start (Docker)](#quick-start-docker)
-4. [Demo walkthrough](#demo-walkthrough)
-5. [How each promise is implemented](#how-each-promise-is-implemented)
-6. [Tests and evaluation](#tests-and-evaluation)
-7. [Deploy to Google Cloud](#deploy-to-google-cloud)
-8. [Monitoring and runbook](#monitoring-and-runbook)
-9. [Project layout](#project-layout)
-10. [Known limitations](#known-limitations)
+1. [The Real-World Problem](#the-real-world-problem)
+2. [What it does](#what-it-does)
+3. [Architecture](#architecture)
+4. [Quick start (Docker)](#quick-start-docker)
+5. [Demo walkthrough](#demo-walkthrough)
+6. [How each promise is implemented](#how-each-promise-is-implemented)
+7. [Tests and evaluation](#tests-and-evaluation)
+8. [Deploy to Google Cloud](#deploy-to-google-cloud)
+9. [Monitoring and runbook](#monitoring-and-runbook)
+10. [Project layout](#project-layout)
+11. [Known limitations](#known-limitations)
+
+---
+
+## The Real-World Problem
+
+In distribution, manufacturing, and retail companies, Accounts Payable (AP) teams receive hundreds or thousands of supplier shipment packets every month—often as a messy mix of **multi-page scanned PDFs, smartphone photos of lorry receipts, Excel packing lists, and government GST JSON files**.
+
+Before releasing any payment, finance teams must manually cross-check **5–6 separate documents** against the **Purchase Order (PO)** and **Warehouse Goods Receipt (GRN)** to catch:
+- **Price creep**: supplier billing above the agreed PO rate
+- **Short shipments**: supplier billing for 500 cartons when only 488 arrived at the warehouse
+- **Tax & compliance errors**: wrong GST/HSN rates, mismatched e-way bill values, or missing/expired Quality Certificates (COAs)
+- **Duplicate billing**: the same invoice submitted twice across different batches
+
+Doing this by hand takes hours per shipment, leaks money through missed overcharges, and creates severe month-end bottlenecks.
+
+### Real-Life Example
+
+Imagine a distributor orders **100 cartons of a product at ₹3,100/carton** (with a 2% price tolerance):
+
+- **Clean shipment:** All documents (invoice, packing list, lorry receipt, e-way bill, COA) match the PO and warehouse GRN → AuditFlow **auto-approves** the payment in seconds with zero human intervention.
+- **Overbilled / short shipment:** The supplier sends a 3-page scanned PDF billing **₹3,306.77/carton** (+6.67%, above the 2% tolerance) for a total of **₹7,00,010.85**.
+  1. **Vision OCR & Extraction** reads the scanned pages and extracts structured line items.
+  2. **Deterministic Match Engine** (plain Python `Decimal` math, never LLM arithmetic) flags `PRICE_MISMATCH` and calculates the exact **Payable Amount (₹6,78,300.00)** and **Debit Note (₹21,710.85)**.
+  3. **Exception Agent** drafts the supplier debit-note email and **pauses for human approval**—enforcing that amounts above ₹5,00,000 can only be approved by a **Finance Manager**, not an AP Executive.
 
 ---
 
 ## What it does
 
-```
-upload ─▶ dedupe ─▶ read (text / vision per page / Excel / GST JSON)
-       ─▶ classifier agent (splits bundles) ─▶ extractor agents (one per document family)
-       ─▶ rule checks (+ one escalation to a stronger model)
-       ─▶ group into shipment packs ─▶ match engine (plain code)
-       ─▶ clean?  ── yes ─▶ approved automatically
-                  └─ no  ─▶ supervisor agent ─▶ reconciler agent
-                            ─▶ exception agent investigates with tools
-                            ─▶ proposes a fix + supplier email ─▶ HELD for human approval
-                            ─▶ person approves / edits / rejects ─▶ agent resumes
-       ─▶ ERP export (code only, each invoice exactly once)
+```mermaid
+flowchart TD
+    U["Upload Papers (PDF / Image / Excel / GST JSON)"] --> D["SHA-256 Dedupe & Format Detection (Code)"]
+    D --> R["Read & Vision OCR per Page (AI / Code)"]
+    R --> C["Classifier Agent: Split Multi-Doc Bundles (AI)"]
+    C --> E["Extractor Agents: Structured Schemas (AI)"]
+    E --> V["Rule Validation + 1x Escalation (Code)"]
+    V --> G["Union-Find Grouping into Shipment Packs (Code)"]
+    G --> M["3-Way Match Engine: PO vs GRN vs Invoice (Code)"]
+    M --> Q{"Clean Shipment?"}
+    Q -- "Yes" --> AA["Auto-Approved (Zero Human Effort)"]
+    Q -- "No (Exception)" --> S["Supervisor & Reconciler Agents (AI)"]
+    S --> EX["Exception Resolver + Tools (AI)"]
+    EX --> H["HELD for Human Approval (LangGraph Checkpoint)"]
+    H --> P["Reviewer Approves / Edits / Rejects (Role Gate)"]
+    P --> RES["Agent Resumes & Finalizes Resolution"]
+    AA --> EXP["Idempotent ERP Export (Code Only, Once per Invoice)"]
+    RES --> EXP
+
+    classDef code fill:#0f172a,stroke:#334155,color:#e2e8f0
+    classDef ai fill:#064e3b,stroke:#10b981,color:#ecfdf5
+    classDef human fill:#78350f,stroke:#f59e0b,color:#fffbeb
+
+    class D,V,G,M,EXP code
+    class R,C,E,S,EX,RES ai
+    class H,P human
 ```
 
 **The one design rule:** AI reads documents and investigates problems. Totals, tolerances, matching and every money decision are plain code that agents call as a tool, so they are exact, free and explainable.
@@ -55,7 +86,7 @@ upload ─▶ dedupe ─▶ read (text / vision per page / Excel / GST JSON)
 ## Architecture
 
 <p align="center">
-  <img src="docs/architecture.png" alt="CrossExam architecture: web screen and API on GKE, Redis priority queues, reader and agent worker pools running the nine pipeline steps, human review, managed services, observability and delivery" width="100%"/>
+  <img src="docs/architecture.png" alt="AuditFlow architecture: web screen and API on GKE, Redis priority queues, reader and agent worker pools running the nine pipeline steps, human review, managed services, observability and delivery" width="100%"/>
 </p>
 
 Pink tags mark steps where an AI model does the work (with its tier); grey `code` tags mark plain code. Other tags show which store a step touches.
@@ -88,11 +119,12 @@ Prerequisites: Docker Desktop and a Gemini API key. Python 3.12+ and Node.js 20.
 ### macOS and Linux
 
 ```bash
-cd crossexam-project
+cd auditflow
 make setup          # creates .env from the template
 # open .env and set GOOGLE_API_KEY
 make up             # builds the image and starts everything
-make demo-data      # 10 demo shipments (about 50 files) and the matching master data
+make demo-fixed     # loads demo-data/master.json (PO-40002, PO-40010, etc.) into Postgres
+# or: make demo-data   (generates N=10 fresh shipments + master data)
 make test           # 25 tests with a scripted model: no key, no cost
 ```
 `make demo-data N=60` generates the full set (about 300 files). `make monitoring` adds Prometheus and Grafana, `make eval` scores the latest batch against the generator's ground truth, `make down` stops the stack and `make reset` also deletes its data.
@@ -100,7 +132,7 @@ make test           # 25 tests with a scripted model: no key, no cost
 ### Windows (Command Prompt)
 
 ```cmd
-cd crossexam-project
+cd auditflow
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements-dev.txt
@@ -153,13 +185,13 @@ start uvicorn app.ui.server:app --port 8080
 
 ### The web screen
 
-The screen is a React + TypeScript app in `web/` (Vite, Tailwind CSS, TanStack Query, Motion). One formal design (a navy sidebar, a single blue accent, flat panels) is used on every page:
+The screen is a React + TypeScript app in `web/` (Vite, Tailwind CSS v4, TanStack Query, Motion):
 
 | Page | What it shows |
 |---|---|
-| Overview | What CrossExam does, the journey of a paper, the one design rule, the agents and the nine guardrails, plus live headline numbers |
+| Overview | What AuditFlow does, the journey of a paper, the core design rule, the agents and guardrails, plus live headline numbers |
 | Upload | Drag-and-drop for any format, batch priority, upload progress |
-| Live batches | Progress ring, document stages, packs, and both worker pools' queues, refreshed every 3 seconds |
+| Live batches | Progress ring, document stages, packs, and both worker pools' queues |
 | Review queue | Packs by status; each pack shows the money, the agent's finding, the issues, line-by-line matching, the original papers next to what was read, and the held actions to approve, edit or reject |
 | Export to ERP | Code-only export with a CSV preview, and the supplier emails sent after approval |
 | Monitoring | Automation rate, routing, AI cost per document and per agent |

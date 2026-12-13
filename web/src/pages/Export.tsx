@@ -10,9 +10,9 @@ import { ago, humanize, rupees } from "../lib/format";
 import type { ExportResult, OutboxEmail } from "../lib/types";
 
 const GUARANTEES = [
-  { icon: CircleCheckBig, title: "Approved invoices only", text: "Approved by a person or by the match engine.", gradient: "from-blue-700 to-blue-700" },
-  { icon: Repeat2, title: "Each invoice exactly once", text: "Running it twice is harmless: the second export is empty.", gradient: "from-blue-700 to-blue-700" },
-  { icon: BotOff, title: "No agent can trigger it", text: "Export is plain code. It is not a tool any agent holds.", gradient: "from-blue-700 to-blue-700" },
+  { icon: CircleCheckBig, title: "Approved invoices only", text: "Approved by a person or by the match engine.", gradient: "from-emerald-600 to-teal-600" },
+  { icon: Repeat2, title: "Each invoice exactly once", text: "Running it twice is harmless: the second export is empty.", gradient: "from-emerald-600 to-teal-600" },
+  { icon: BotOff, title: "No agent can trigger it", text: "Export is plain code. It is not a tool any agent holds.", gradient: "from-emerald-600 to-teal-600" },
 ];
 
 export function ExportPage() {
@@ -48,7 +48,7 @@ export function ExportPage() {
         <div className="space-y-6">
           <section
             className="glass gradient-border relative overflow-hidden rounded-lg p-6 sm:p-8"
-            style={{ ["--gb" as string]: "linear-gradient(120deg, #10b981, #10b981 50%, #3b82f6)" }}
+            style={{ ["--gb" as string]: "linear-gradient(120deg, #10b981, #0d9488 50%, #10b981)" }}
           >
             <div className="relative flex items-start gap-4">
               <IconBadge icon={Lock} size="lg" />

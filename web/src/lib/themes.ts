@@ -1,5 +1,4 @@
-// One formal palette for every page: navy ink, a single blue accent, flat fills. The six keys are kept
-// so each route can still be given its own accent later without touching the components.
+// Deep Slate + Emerald FinTech palette for AuditFlow.
 
 export interface PageTheme {
   /** Tailwind gradient stops for buttons, icon badges and bars */
@@ -18,61 +17,23 @@ export interface PageTheme {
   glow: string;
 }
 
+const EMERALD_THEME: PageTheme = {
+  gradient: "from-emerald-600 to-teal-600",
+  css: "linear-gradient(0deg, #34d399, #10b981)",
+  cssLight: "linear-gradient(0deg, #059669, #0d9488)",
+  aurora: ["#059669", "#0d9488", "#10b981"],
+  accent: "#059669",
+  eyebrow: "text-emerald-700 dark:text-emerald-400",
+  glow: "shadow-sm",
+};
+
 export const THEMES = {
-  aurora: {
-    gradient: "from-blue-700 to-blue-700",
-    css: "linear-gradient(0deg, #3b82f6, #3b82f6)",
-    cssLight: "linear-gradient(0deg, #1d4ed8, #1d4ed8)",
-    aurora: ["#1d4ed8", "#1d4ed8", "#1d4ed8"],
-    accent: "#1d4ed8",
-    eyebrow: "text-blue-700 dark:text-blue-300",
-    glow: "shadow-sm",
-  },
-  orchid: {
-    gradient: "from-blue-700 to-blue-700",
-    css: "linear-gradient(0deg, #3b82f6, #3b82f6)",
-    cssLight: "linear-gradient(0deg, #1d4ed8, #1d4ed8)",
-    aurora: ["#1d4ed8", "#1d4ed8", "#1d4ed8"],
-    accent: "#1d4ed8",
-    eyebrow: "text-blue-700 dark:text-blue-300",
-    glow: "shadow-sm",
-  },
-  ocean: {
-    gradient: "from-blue-700 to-blue-700",
-    css: "linear-gradient(0deg, #3b82f6, #3b82f6)",
-    cssLight: "linear-gradient(0deg, #1d4ed8, #1d4ed8)",
-    aurora: ["#1d4ed8", "#1d4ed8", "#1d4ed8"],
-    accent: "#1d4ed8",
-    eyebrow: "text-blue-700 dark:text-blue-300",
-    glow: "shadow-sm",
-  },
-  sunset: {
-    gradient: "from-blue-700 to-blue-700",
-    css: "linear-gradient(0deg, #3b82f6, #3b82f6)",
-    cssLight: "linear-gradient(0deg, #1d4ed8, #1d4ed8)",
-    aurora: ["#1d4ed8", "#1d4ed8", "#1d4ed8"],
-    accent: "#1d4ed8",
-    eyebrow: "text-blue-700 dark:text-blue-300",
-    glow: "shadow-sm",
-  },
-  lagoon: {
-    gradient: "from-blue-700 to-blue-700",
-    css: "linear-gradient(0deg, #3b82f6, #3b82f6)",
-    cssLight: "linear-gradient(0deg, #1d4ed8, #1d4ed8)",
-    aurora: ["#1d4ed8", "#1d4ed8", "#1d4ed8"],
-    accent: "#1d4ed8",
-    eyebrow: "text-blue-700 dark:text-blue-300",
-    glow: "shadow-sm",
-  },
-  nebula: {
-    gradient: "from-blue-700 to-blue-700",
-    css: "linear-gradient(0deg, #3b82f6, #3b82f6)",
-    cssLight: "linear-gradient(0deg, #1d4ed8, #1d4ed8)",
-    aurora: ["#1d4ed8", "#1d4ed8", "#1d4ed8"],
-    accent: "#1d4ed8",
-    eyebrow: "text-blue-700 dark:text-blue-300",
-    glow: "shadow-sm",
-  },
+  aurora: EMERALD_THEME,
+  orchid: EMERALD_THEME,
+  ocean: EMERALD_THEME,
+  sunset: EMERALD_THEME,
+  lagoon: EMERALD_THEME,
+  nebula: EMERALD_THEME,
 } satisfies Record<string, PageTheme>;
 
 export type ThemeKey = keyof typeof THEMES;

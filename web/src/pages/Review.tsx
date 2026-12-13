@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, CheckCheck, Gavel, HandCoins, Landmark, PackageOpen } from "lucide-react";
+import { ArrowUpRight, CheckCheck, Gavel, HandCoins, Landmark, PackageOpen, Search } from "lucide-react";
 import { motion } from "motion/react";
+import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { StatTile } from "../components/charts";
 import { Hl, PageHeader } from "../components/Layout";
-import { Card, EmptyState, ErrorState, Pill, Skeleton, StatusPill } from "../components/ui";
+import { Card, EmptyState, ErrorState, inputClass, Pill, Skeleton, StatusPill } from "../components/ui";
 import { api } from "../lib/api";
 import { ago, cn, humanize, rupees, rupeesCompact, toNumber } from "../lib/format";
 import { ATTENTION, issuePill, PACK_STATUS } from "../lib/status";
@@ -31,18 +32,31 @@ export function useShownStatuses() {
     const next = shown.includes(s) ? shown.filter((x) => x !== s) : [...shown, s];
     setParams({ show: next.join(",") }, { replace: true });
   };
-  return { shown, toggle, query: params.toString() };
+  const applyPreset = (statuses: PackStatus[]) => {
+    setParams({ show: statuses.join(",") }, { replace: true });
+  };
+  return { shown, toggle, applyPreset, query: params.toString() };
 }
 
 export function ReviewQueue() {
-  const { shown, toggle, query } = useShownStatuses();
+  const { shown, toggle, applyPreset, query } = useShownStatuses();
+  const [search, setSearch] = useState("");
   const packs = useQuery({
     queryKey: ["packs", shown],
     queryFn: () => api.packs(shown),
     enabled: shown.length > 0,
     refetchInterval: 10_000,
   });
-  const rows = shown.length ? (packs.data ?? []) : [];
+  const allRows = shown.length ? (packs.data ?? []) : [];
+  const q = search.trim().toLowerCase();
+  const rows = q
+    ? allRows.filter(
+        (p) =>
+          (p.po_number ?? "").toLowerCase().includes(q) ||
+          (p.supplier_gstin ?? "").toLowerCase().includes(q) ||
+          p.issue_codes.some((c) => c.toLowerCase().includes(q)),
+      )
+    : allRows;
   const billed = rows.reduce((s, p) => s + (toNumber(p.invoice_total) ?? 0), 0);
   const payable = rows.reduce((s, p) => s + (toNumber(p.payable_amount) ?? 0), 0);
 
@@ -58,6 +72,42 @@ export function ReviewQueue() {
         }
         description="The packs the agents could not settle on their own, with the evidence, the agent's finding and the actions waiting for your decision."
       />
+
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative max-w-sm flex-1">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3" />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by PO, GSTIN, or issue code..."
+            aria-label="Search shipments"
+            className={cn(inputClass, "h-9 pl-9 text-xs")}
+          />
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() => applyPreset(ATTENTION)}
+            className="rounded-md border border-line bg-surface px-2.5 py-1.5 text-xs font-semibold text-ink-2 transition-colors hover:border-emerald-500/50 hover:text-ink"
+          >
+            Needs attention
+          </button>
+          <button
+            type="button"
+            onClick={() => applyPreset(["auto_approved", "approved"])}
+            className="rounded-md border border-line bg-surface px-2.5 py-1.5 text-xs font-semibold text-ink-2 transition-colors hover:border-emerald-500/50 hover:text-ink"
+          >
+            Approved
+          </button>
+          <button
+            type="button"
+            onClick={() => applyPreset(ORDER)}
+            className="rounded-md border border-line bg-surface px-2.5 py-1.5 text-xs font-semibold text-ink-2 transition-colors hover:border-emerald-500/50 hover:text-ink"
+          >
+            All statuses
+          </button>
+        </div>
+      </div>
 
       <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label="Filter by status">
         {ORDER.map((s) => {
@@ -85,14 +135,14 @@ export function ReviewQueue() {
 
       {shown.length > 0 && rows.length > 0 && (
         <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <StatTile label="Packs in view" value={rows.length} icon={PackageOpen} gradient="from-blue-700 to-blue-700" />
-          <StatTile label="Billed" display={rupeesCompact(billed)} hint={rupees(billed)} icon={Landmark} gradient="from-blue-700 to-blue-700" />
+          <StatTile label="Packs in view" value={rows.length} icon={PackageOpen} gradient="from-emerald-600 to-teal-600" />
+          <StatTile label="Billed" display={rupeesCompact(billed)} hint={rupees(billed)} icon={Landmark} gradient="from-emerald-600 to-teal-600" />
           <StatTile
             label="Held back by the match engine"
             display={rupeesCompact(Math.max(0, billed - payable))}
             hint="Billed minus what the papers support"
             icon={HandCoins}
-            gradient="from-blue-700 to-blue-700"
+            gradient="from-emerald-600 to-teal-600"
           />
         </div>
       )}

@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { AlertTriangle, Loader2, RefreshCw } from "lucide-react";
+import { AlertTriangle, Info, Loader2, RefreshCw } from "lucide-react";
 import { animate } from "motion/react";
 import { createContext, type ReactNode, useContext, useEffect, useRef } from "react";
 import { Link } from "react-router";
@@ -31,6 +31,35 @@ export function GradientText({
     <span className={cn("text-gradient", plain && "", className)} style={{ ["--tg" as string]: scheme === "light" ? t.cssLight : t.css }}>
       {children}
     </span>
+  );
+}
+
+// ------------------------------------------------------------------ tooltip
+export function Tooltip({ content, children }: { content: string; children: ReactNode }) {
+  return (
+    <span className="group/tip relative inline-flex items-center">
+      {children}
+      <span
+        role="tooltip"
+        className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 w-max max-w-[240px] -translate-x-1/2 rounded-md border border-line-strong bg-[#0b1220] px-2.5 py-1.5 text-[11.5px] leading-snug font-normal normal-case tracking-normal text-slate-100 opacity-0 shadow-lg transition-opacity duration-150 group-hover/tip:opacity-100 group-focus-within/tip:opacity-100"
+      >
+        {content}
+      </span>
+    </span>
+  );
+}
+
+export function InfoTip({ content }: { content: string }) {
+  return (
+    <Tooltip content={content}>
+      <button
+        type="button"
+        aria-label={content}
+        className="inline-flex size-4 items-center justify-center rounded-full text-ink-3 transition-colors hover:text-ink"
+      >
+        <Info className="size-3.5" strokeWidth={2} />
+      </button>
+    </Tooltip>
   );
 }
 
@@ -83,7 +112,7 @@ export function IconBadge({
   const dims = { sm: "size-8 rounded-md", md: "size-10 rounded-md", lg: "size-12 rounded-lg" }[size];
   const icon = { sm: "size-4", md: "size-5", lg: "size-6" }[size];
   return (
-    <span className={cn("grid shrink-0 place-items-center bg-blue-50 text-blue-700 ring-1 ring-blue-100 ring-inset", dims, className)}>
+    <span className={cn("grid shrink-0 place-items-center bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80 ring-inset dark:bg-emerald-950/50 dark:text-emerald-300 dark:ring-emerald-800/60", dims, className)}>
       <Icon className={icon} strokeWidth={2} />
     </span>
   );
@@ -156,10 +185,10 @@ function useButtonClass({ variant = "primary", size = "md" }: ButtonLook, classN
     lg: "h-11 gap-2.5 rounded-md px-5 text-[15px]",
   }[size];
   const variants: Record<ButtonVariant, string> = {
-    primary: "bg-blue-700 text-white hover:bg-blue-800",
+    primary: "bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs",
     success: "bg-emerald-600 text-white hover:bg-emerald-700",
     danger: "bg-rose-600 text-white hover:bg-rose-700",
-    ghost: "border border-line-strong bg-white text-ink hover:bg-sunk",
+    ghost: "border border-line-strong bg-surface text-ink hover:bg-sunk",
     subtle: "bg-sunk text-ink-2 hover:bg-line hover:text-ink",
   };
   return cn(
