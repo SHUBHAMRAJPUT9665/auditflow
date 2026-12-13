@@ -381,6 +381,27 @@ Then open http://localhost:8080. Flower is always private: `kubectl -n crossexam
 
 **Access:** nothing is public unless you set `PUBLIC_WEB` (Actions variable or secret) to `true`. Anyone with the address can use it, and the API trusts the role the screen sends, so for real users put Identity-Aware Proxy and HTTPS in front of it (see `infra/k8s/public`). Removing `PUBLIC_WEB` does not remove the load balancer; `kubectl -n crossexam delete ingress crossexam-web` does.
 
+### Resetting live demo data (GKE)
+
+To wipe uploaded batches, documents, shipments, approvals, and cost metrics on the live GKE cluster back to a clean slate **without** deleting your Purchase Orders and Goods Receipts (`suppliers`, `products`, `purchase_orders`, `goods_receipts`), run via `entrypoint` (which loads `DB_PASSWORD` from Secret Manager):
+
+```bash
+kubectl -n crossexam exec deploy/crossexam-api -- entrypoint python -c "
+from sqlalchemy import text
+from app.db.session import session_scope
+with session_scope() as s:
+    s.execute(text('TRUNCATE batches, documents, extractions, shipment_packs, pack_documents, pending_actions, review_actions, resolutions, email_outbox, export_records, llm_cache, llm_calls, eval_runs RESTART IDENTITY CASCADE'))
+"
+```
+
+If you want to seed the fixed `demo-data/master.json` into Cloud SQL (to upload files from `demo-data/files/`):
+
+```bash
+POD=$(kubectl -n crossexam get pod -l app=crossexam-api -o jsonpath='{.items[0].metadata.name}')
+kubectl -n crossexam cp demo-data/master.json "$POD:/tmp/master.json"
+kubectl -n crossexam exec "$POD" -- entrypoint python -m app.db.seed /tmp/master.json
+```
+
 ### Scaling the workers
 
 The numbers live in `infra/k8s/app/workers.yaml`:
