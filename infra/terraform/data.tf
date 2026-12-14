@@ -5,7 +5,7 @@ resource "google_sql_database_instance" "pg" {
   name                = "${local.name}-pg"
   database_version    = "POSTGRES_16"
   region              = var.region
-  deletion_protection = true
+  deletion_protection = false
 
   settings {
     tier              = var.sql_tier
